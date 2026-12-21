@@ -185,12 +185,24 @@
   .card.ss{margin-bottom:4px; border-bottom-left-radius:5px; border-bottom-right-radius:5px; box-shadow:inset 3px 0 0 var(--tint);}
   .card.ss2{border-top-left-radius:5px; border-top-right-radius:5px; box-shadow:inset 3px 0 0 var(--tint);}
   .tag.ss{color:var(--tint);}
-  /* suggestions under the exercise name */
-  .sugg{display:flex; flex-direction:column; align-items:flex-start; gap:2px; padding:0 16px 6px;}
-  .sugg .sg{border:0; background:none; padding:3px 0; font-size:14px; line-height:18px; text-align:left; letter-spacing:-.15px;}
-  .sugg .sg b{font-weight:600;}
-  .sugg .up{color:var(--green);} .sugg .down{color:var(--orange);} .sugg .hold,.sugg .stall{color:var(--label2);}
-  .sugg button.sg::after{content:' · Use'; color:var(--tint); font-weight:600;}
+  /* suggestions: a coloured icon beside ⋯ opens a sheet */
+  :root{--upText:#1f7a35; --downText:#b34700;}
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--upText:#30d158; --downText:#ff9f0a;} }
+  :root[data-theme="dark"]{--upText:#30d158; --downText:#ff9f0a;}
+  .card-h .sg-btn{margin-top:-6px; margin-right:-8px;}
+  .sg-btn .ic{width:24px; height:24px; stroke-width:2.4;}
+  .sg-btn.up{color:var(--upText);} .sg-btn.down{color:var(--downText);} .sg-btn.hold,.sg-btn.stall{color:var(--label2);}
+  .sgx{background:var(--cell); border-radius:14px; margin:12px 16px 0; padding:14px 16px 16px;}
+  .sgx-top{display:flex; align-items:center; gap:12px;}
+  .sgx-ic{width:44px; height:44px; border-radius:12px; display:grid; place-items:center; background:var(--fill); color:var(--label2); flex:0 0 auto;}
+  .sgx-ic .ic{width:26px; height:26px; stroke-width:2.4;}
+  .sgx.up .sgx-ic{background:rgba(52,199,89,.16); color:var(--upText);} .sgx.down .sgx-ic{background:rgba(255,149,0,.18); color:var(--downText);}
+  .sgx-l{display:flex; flex-direction:column; min-width:0;}
+  .sgx-k{font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:.3px; color:var(--label2);}
+  .sgx.up .sgx-k{color:var(--upText);} .sgx.down .sgx-k{color:var(--downText);}
+  .sgx-l b{font-size:30px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; line-height:1.15;}
+  .sgx p{margin:10px 0 0; font-size:16px; line-height:22px; color:var(--label);}
+  .sgx-use{width:100%; margin-top:14px; min-height:50px; font-size:17px;}
   /* plate calculator */
   .pl-vis{display:flex; align-items:center; justify-content:center; height:120px; margin:14px 16px 4px; gap:2px;}
   .pl-vis .rod{height:10px; width:60px; background:var(--label3); border-radius:2px;}
@@ -202,7 +214,7 @@
   /* drag an exercise by its grip: the cards fold to their titles and can be dropped into the order done */
   .card-h .grip{height:44px; width:36px; margin:-6px -4px 0 -12px;}
   #content.reorder .card{margin-bottom:8px; transition:transform .18s cubic-bezier(.2,.8,.2,1);}
-  #content.reorder .card .sets-h, #content.reorder .card .swipe, #content.reorder .card .card-f, #content.reorder .card .desc, #content.reorder .card .more, #content.reorder .card .sugg{display:none;}
+  #content.reorder .card .sets-h, #content.reorder .card .swipe, #content.reorder .card .card-f, #content.reorder .card .desc, #content.reorder .card .more, #content.reorder .card .sg-btn{display:none;}
   #content.reorder .card-h{padding-bottom:12px;}
   #content.reorder .card.lifted{transition:none; position:relative; z-index:5; box-shadow:var(--shadow);}
   .add-set{flex:1; height:36px; border:0; border-radius:10px; background:var(--fill); color:var(--label); font-size:15px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:4px;}
@@ -401,7 +413,7 @@
 /* ---------- constants ---------- */
 const STORE='gymtracker_v2', OLD_STORE='gymtracker_v1', PREV_STORE='gymtracker_v2_prev', BAD_STORE='gymtracker_v2_unreadable';
 const SCHEMA=2;
-const APP_VERSION='2.9.0';   // keep in step with VERSION in sw.js
+const APP_VERSION='2.9.1';   // keep in step with VERSION in sw.js
 const PALETTE=['#4f8cff','#2bd47a','#ff5c6c','#ffb84f','#b07cff','#4fd6e0','#ff7cc4','#9ad44f'];
 const KG_PER_LB=0.45359237;
 const KINDS={ weight:{label:'Weighted',w:'Weight',r:'Reps'}, body:{label:'Bodyweight',w:'Added',r:'Reps'}, time:{label:'Timed',w:'Added',r:'Seconds'} };
@@ -1031,6 +1043,7 @@ const P={
   more:'<circle class="f" cx="6" cy="12" r="1.7"/><circle class="f" cx="12" cy="12" r="1.7"/><circle class="f" cx="18" cy="12" r="1.7"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>', x:'<path d="M7 7l10 10M17 7L7 17"/>',
   grip:'<path d="M5 8.5h14M5 12h14M5 15.5h14"/>',
+  trendUp:'<path d="M3.5 17l6-6 4 4 7-7.5"/><path d="M15 7.5h5.5V13"/>', trendDown:'<path d="M3.5 7l6 6 4-4 7 7.5"/><path d="M15 16.5h5.5V11"/>', trendFlat:'<path d="M4 9.5h16M4 14.5h16"/>',
   backup:'<path d="M12 4v10M8 10l4 4 4-4"/><path d="M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/>',
   upload:'<path d="M12 15V5M8 9l4-4 4 4"/><path d="M5 16v2.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V16"/>',
   undo:'<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>'
@@ -1371,33 +1384,46 @@ const stepDown=kg=>{ const inc=incDisp(), d=toDisp(kg); let v=Math.floor(d*0.92/
 const repsOf=sets=>sets.map(s=>fmtNum(s.r)).join(', ');
 function suggestions(plan,ex){
   if(ex.kind!=='weight') return [];
-  const r=repRanges(ex.desc), h=lastSessions(plan.id,ex.id,curDate,2), out=[];
+  const r=repRanges(ex.desc), h=lastSessions(plan.id,ex.id,curDate,2), out=[], u=' '+U();
   if(!h.length) return out;
   const [last,prev]=h;
   if(r){
     const [lo,hi]=r.top||r.all, judged=r.top? last.work.slice(0,1) : last.work, wt=Math.max(...judged.map(s=>s.w||0));
-    const what=r.top? 'top set' : 'sets';
+    const label=r.top? 'Top set' : 'Working sets', rr=repsOf(judged)+' rep'+(judged.length===1&&judged[0].r===1? '' : 's');
     if(wt>0){
-      if(judged.every(s=>s.r>=hi)) out.push({cls:'up', target:'top', w:stepUp(wt), html:'↑ Try <b>'+fmtW(stepUp(wt))+' '+U()+'</b> — '+repsOf(judged)+' reps at '+fmtW(wt)+' '+U()+' last time'});
+      if(judged.every(s=>s.r>=hi)) out.push({cls:'up', target:'top', w:stepUp(wt), label, big:fmtW(stepUp(wt))+u, why:'You got '+rr+' at '+fmtW(wt)+u+', the top of your '+lo+'–'+hi+' range.'});
       else if(judged.some(s=>s.r<lo)){
         const pj=prev&&(r.top? prev.work.slice(0,1) : prev.work), twice=pj&&pj.length&&pj.some(s=>s.r<lo)&&Math.max(...pj.map(s=>s.w||0))>=wt-1e-9;
-        if(twice) out.push({cls:'down', target:'top', w:stepDown(wt), html:'↓ Try <b>'+fmtW(stepDown(wt))+' '+U()+'</b> — under '+lo+' reps two sessions running'});
-        else out.push({cls:'hold', html:'= Stay at <b>'+fmtW(wt)+' '+U()+'</b> — '+repsOf(judged)+' reps, under '+lo+' once is just a bad day'});
+        if(twice) out.push({cls:'down', target:'top', w:stepDown(wt), label, big:fmtW(stepDown(wt))+u, why:'Under '+lo+' reps at '+fmtW(wt)+u+' two sessions running ('+rr+' last time).'});
+        else out.push({cls:'hold', label, big:fmtW(wt)+u, why:rr+' last time, under '+lo+'. One low session is just a bad day, so stay put.'});
       }
-      else out.push({cls:'hold', html:'= Stay at <b>'+fmtW(wt)+' '+U()+'</b> and aim for one more rep ('+repsOf(judged)+' last time, '+what+' '+lo+'–'+hi+')'});
+      else out.push({cls:'hold', label, big:fmtW(wt)+u, why:rr+' last time. Stay at this weight and aim for one more rep (range '+lo+'–'+hi+').'});
     }
     const bs=r.top? last.work.slice(1) : [];
     if(bs.length&&bs[0].w>0){
       const [blo,bhi]=r.back, bw=bs[0].w, avg=bs.reduce((a,s)=>a+s.r,0)/bs.length;
-      if(bs.every(s=>s.r>=bhi)) out.push({cls:'up', target:'back', w:stepUp(bw), html:'↑ Back-offs: try <b>'+fmtW(stepUp(bw))+' '+U()+'</b> — '+repsOf(bs)+' reps, too light for '+blo+'–'+bhi});
-      else if(avg<blo) out.push({cls:'down', target:'back', w:stepDown(bw), html:'↓ Back-offs: try <b>'+fmtW(stepDown(bw))+' '+U()+'</b> — '+repsOf(bs)+' reps, too heavy for '+blo+'–'+bhi});
+      if(bs.every(s=>s.r>=bhi)) out.push({cls:'up', target:'back', w:stepUp(bw), label:'Back-offs', big:fmtW(stepUp(bw))+u, why:repsOf(bs)+' reps at '+fmtW(bw)+u+': too light for '+blo+'–'+bhi+'.'});
+      else if(avg<blo) out.push({cls:'down', target:'back', w:stepDown(bw), label:'Back-offs', big:fmtW(stepDown(bw))+u, why:repsOf(bs)+' reps at '+fmtW(bw)+u+': too heavy for '+blo+'–'+bhi+'.'});
     }
   }
   if(!out.some(o=>o.cls==='up')){
     const hs=exHistory(plan.id,ex).filter(x=>x.date<curDate);
-    if(hs.length>=5){ const l4=hs.slice(-4), bf=hs.slice(0,-4); if(Math.max(...l4.map(x=>x.e1rm))<=Math.max(...bf.map(x=>x.e1rm))*1.005) out.push({cls:'stall', html:'⏸ No progress in 4 sessions — try a lighter week or a different variation'}); }
+    if(hs.length>=5){ const l4=hs.slice(-4), bf=hs.slice(0,-4); if(Math.max(...l4.map(x=>x.e1rm))<=Math.max(...bf.map(x=>x.e1rm))*1.005) out.push({cls:'stall', label:'Progress', big:'Stalled', why:'No better estimated max in 4 sessions. Try a lighter week, or swap to a similar exercise for a few weeks.'}); }
   }
   return out;
+}
+/* Suggestions open in a sheet: one block each, big target weight, the reason in plain words, a full-width Use button. */
+function openSuggestions(ex,sg,use){
+  const r=repRanges(ex.desc);
+  const word={up:'Go up', down:'Go down', hold:'Stay', stall:'Stalled'};
+  const body=document.createElement('div');
+  body.innerHTML=sg.map((o,i)=>'<div class="sgx '+o.cls+'"><div class="sgx-top"><span class="sgx-ic">'+I({up:'trendUp',down:'trendDown'}[o.cls]||'trendFlat')+'</span>'+
+      '<span class="sgx-l"><span class="sgx-k">'+esc(o.label)+' · '+word[o.cls]+'</span><b>'+esc(o.big)+'</b></span></div>'+
+      '<p>'+esc(o.why)+'</p>'+(o.w!=null? '<button class="btn-fill sgx-use" data-i="'+i+'">Use '+esc(o.big)+'</button>' : '')+'</div>').join('')+
+    (sg.filter(o=>o.w!=null).length>1? '<div style="margin:12px 16px 0"><button class="btn-fill sgx-use" data-i="all" style="background:var(--label);color:var(--bg)">Use Both</button></div>' : '')+
+    '<div class="group-f">From your last '+(sg.some(o=>o.cls==='down')? 'two sessions' : 'session')+' and the rep ranges in this exercise’s description'+(r? ' ('+esc((r.top? r.top.join('–')+', back-offs '+r.back.join('–') : r.all.join('–')))+')' : '')+'. Weights go up in '+fmtNum(incDisp())+' '+U()+' steps; use the next pin if your machine jumps further.</div>';
+  formSheet({title:ex.name, ok:'Done', cancel:'Close', body,
+    onOpen:b=>b.querySelectorAll('.sgx-use').forEach(x=>x.onclick=()=>closeSheet($('formSheet'),()=>{ use(x.dataset.i==='all'? sg.filter(o=>o.w!=null).sort((p,q)=>(p.target==='back')-(q.target==='back')) : [sg[+x.dataset.i]]); }))});
 }
 /* Puts a suggested weight into today's sets. A new top set also resets the back-offs to the Settings percentage,
    unless the back-offs have their own suggestion. */
@@ -1575,19 +1601,15 @@ function buildCard(plan,ex,i,n){
     ...(ex.kind==='weight'? [{label:'Plate Calculator', fn:()=>{ const s=sets.find(x=>x.w>0)||(last&&last.sets.find(x=>x.w>0)); openPlates(ex,s? s.w : 0); }}] : []),
     ex.archived? {label:'Restore to Plan', fn:()=>{ ex.archived=false; commit(); render(); toast('Restored to '+plan.name); }}
                : {label:'Remove from Plan', destructive:true, fn:()=>undoable(ex.name+' removed',()=>{ removeExercise(plan,ex); render(); })}]);
-  card.querySelector('.card-h').appendChild(btn('icon-btn more',I('more'),menu,'Options for '+ex.name));
   if(curDate>=todayStr()&&!sets.some(isReal)){
     const sg=suggestions(plan,ex);
     if(sg.length){
-      const box=document.createElement('div'); box.className='sugg';
-      sg.forEach(o=>{
-        const el=document.createElement(o.w!=null? 'button' : 'div'); el.className='sg '+o.cls; el.innerHTML=o.html;
-        if(o.w!=null) el.onclick=()=>{ store(); applySuggestion(sets,o,sg,repRanges(ex.desc)); changed(); haptic(); refresh(); toast('Weights updated'); };
-        box.appendChild(el);
-      });
-      card.querySelector('.card-h').after(box);
+      const lead=sg.find(o=>o.cls==='up')||sg.find(o=>o.cls==='down')||sg[0];
+      const use=list=>{ store(); list.forEach(o=>applySuggestion(sets,o,sg,repRanges(ex.desc))); changed(); haptic(); refresh(); toast('Weights updated'); };
+      card.querySelector('.card-h').appendChild(btn('icon-btn sg-btn '+lead.cls,I({up:'trendUp',down:'trendDown'}[lead.cls]||'trendFlat'),()=>{ haptic(); openSuggestions(ex,sg,use); },'Suggestions for '+ex.name));
     }
   }
+  card.querySelector('.card-h').appendChild(btn('icon-btn more',I('more'),menu,'Options for '+ex.name));
   let workNo=0;
   sets.forEach((s,si)=>{
     const ph=last&&last.sets[si];
