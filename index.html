@@ -226,7 +226,7 @@
   .pl-sum{text-align:center; font-size:17px; font-weight:600; padding:4px 16px 0; font-variant-numeric:tabular-nums;}
   .pl-left{text-align:center; font-size:13px; color:var(--downText); padding:4px 16px 0;}
   /* drag an exercise by its grip: the cards fold to their titles and can be dropped into the order done */
-  .card-h .grip{height:44px; width:36px; margin:-6px -4px 0 -12px;}
+  .card-h .grip{height:44px; width:36px; margin:-6px -4px 0 -12px; touch-action:pan-y;}
   #content.reorder .card{margin-bottom:8px; transition:transform .18s cubic-bezier(.2,.8,.2,1);}
   #content.reorder .card .sets-h, #content.reorder .card .swipe, #content.reorder .card .card-f, #content.reorder .card .desc, #content.reorder .card .more, #content.reorder .card .sg-btn{display:none;}
   #content.reorder .card-h{padding-bottom:12px;}
@@ -428,7 +428,7 @@
 /* ---------- constants ---------- */
 const STORE='gymtracker_v2', OLD_STORE='gymtracker_v1', PREV_STORE='gymtracker_v2_prev', BAD_STORE='gymtracker_v2_unreadable';
 const SCHEMA=2;
-const APP_VERSION='2.10.1';   // keep in step with VERSION in sw.js
+const APP_VERSION='2.10.2';   // keep in step with VERSION in sw.js
 const PALETTE=['#4f8cff','#2bd47a','#ff5c6c','#ffb84f','#b07cff','#4fd6e0','#ff7cc4','#9ad44f'];
 const KG_PER_LB=0.45359237;
 const KINDS={ weight:{label:'Weighted',w:'Weight',r:'Reps'}, body:{label:'Bodyweight',w:'Added',r:'Reps'}, time:{label:'Timed',w:'Added',r:'Seconds'} };
@@ -1330,17 +1330,22 @@ function renderLog(){
 }
 /* Drag an exercise by the grip beside its title (as in Plans): every card folds to its title and the dragged one
    follows the finger. Dropping it saves the order for this date only, the same as Move Up / Move Down. */
+const HOLD_MS=300;
 function attachGrip(card,plan){
   {
     const c=$('content'), h=card.querySelector('.card-h'), g=document.createElement('span');
     g.className='grip'; g.setAttribute('role','button'); g.setAttribute('aria-label','Drag to reorder '+card.querySelector('h2').textContent); g.innerHTML=I('grip');
     h.prepend(g);
-    g.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}); // no text selection or callout on iOS
+    g.addEventListener('contextmenu',e=>e.preventDefault());
+    /* On touch the grip has to be held still for a moment before the drag starts, so a scroll that begins on it still scrolls. */
     g.addEventListener('pointerdown',e=>{
       if(e.pointerType==='mouse'&&e.button!==0) return;
-      e.preventDefault();
-      const pid=e.pointerId; let cy=e.clientY;
-      start();
+      const pid=e.pointerId, x0=e.clientX, y0=e.clientY; let cy=e.clientY;
+      if(e.pointerType==='mouse'){ e.preventDefault(); start(); return; }
+      const wait=ev=>{ if(ev.pointerId!==pid) return; cy=ev.clientY; if(Math.hypot(ev.clientX-x0,ev.clientY-y0)>8) cancel(); };
+      const cancel=()=>{ clearTimeout(timer); removeEventListener('pointermove',wait); removeEventListener('pointerup',cancel); removeEventListener('pointercancel',cancel); };
+      const timer=setTimeout(()=>{ cancel(); start(); },HOLD_MS);
+      addEventListener('pointermove',wait); addEventListener('pointerup',cancel); addEventListener('pointercancel',cancel);
       function start(){
         const a=document.activeElement; if(a&&a.blur) a.blur();
         try{ getSelection().removeAllRanges(); }catch(x){}
