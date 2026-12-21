@@ -250,7 +250,8 @@
 
   /* plans list */
   .list .row{min-height:60px; gap:6px; padding:0 8px 0 0;}
-  .grip{width:44px; height:58px; display:grid; place-items:center; color:var(--label3); touch-action:none; cursor:grab; flex:0 0 auto;}
+  .grip{width:44px; height:58px; display:grid; place-items:center; color:var(--label3); touch-action:none; cursor:grab; flex:0 0 auto; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
+  #content.reorder{-webkit-user-select:none; user-select:none; -webkit-touch-callout:none;}
   .row-main{flex:1; min-width:0; border:0; background:none; text-align:left; padding:8px 0; display:flex; flex-direction:column; border-radius:8px;}
   .row-main .lbl{font-size:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
   .row-main .rsub{font-size:13px; color:var(--label2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:-.08px;}
@@ -427,7 +428,7 @@
 /* ---------- constants ---------- */
 const STORE='gymtracker_v2', OLD_STORE='gymtracker_v1', PREV_STORE='gymtracker_v2_prev', BAD_STORE='gymtracker_v2_unreadable';
 const SCHEMA=2;
-const APP_VERSION='2.10.0';   // keep in step with VERSION in sw.js
+const APP_VERSION='2.10.1';   // keep in step with VERSION in sw.js
 const PALETTE=['#4f8cff','#2bd47a','#ff5c6c','#ffb84f','#b07cff','#4fd6e0','#ff7cc4','#9ad44f'];
 const KG_PER_LB=0.45359237;
 const KINDS={ weight:{label:'Weighted',w:'Weight',r:'Reps'}, body:{label:'Bodyweight',w:'Added',r:'Reps'}, time:{label:'Timed',w:'Added',r:'Seconds'} };
@@ -1334,6 +1335,7 @@ function attachGrip(card,plan){
     const c=$('content'), h=card.querySelector('.card-h'), g=document.createElement('span');
     g.className='grip'; g.setAttribute('role','button'); g.setAttribute('aria-label','Drag to reorder '+card.querySelector('h2').textContent); g.innerHTML=I('grip');
     h.prepend(g);
+    g.addEventListener('touchstart',e=>e.preventDefault(),{passive:false}); // no text selection or callout on iOS
     g.addEventListener('pointerdown',e=>{
       if(e.pointerType==='mouse'&&e.button!==0) return;
       e.preventDefault();
@@ -1341,14 +1343,24 @@ function attachGrip(card,plan){
       start();
       function start(){
         const a=document.activeElement; if(a&&a.blur) a.blur();
+        try{ getSelection().removeAllRanges(); }catch(x){}
+        /* Folding shrinks every card above this one, so keep the grip where the finger is by scrolling the page by the same amount.
+           After that the card only moves as far as the finger moves, so it never jumps to another slot on its own. */
+        const g0=g.getBoundingClientRect().top;
         closeSwipes(); c.classList.add('reorder'); card.classList.add('lifted'); haptic();
+        scrollBy(0, g.getBoundingClientRect().top-g0);
+        // near the top or bottom the page can't scroll far enough, so pad the list for the length of the drag
+        let miss=g.getBoundingClientRect().top-g0;
+        if(miss<-1) c.style.paddingTop=(-miss)+'px';
+        else if(miss>1){ c.style.paddingBottom=(miss+innerHeight)+'px'; scrollBy(0,miss); }
         const cards=[...c.querySelectorAll('.card')], from=cards.indexOf(card);
         const tops=cards.map(k=>k.getBoundingClientRect().top+scrollY), hs=cards.map(k=>k.offsetHeight);
         const gap=cards.length>1? tops[1]-tops[0]-hs[0] : 8, step=hs[from]+gap, centre=tops[from]+hs[from]/2;
+        const y0=cy+scrollY;
         let to=from, raf=0;
         const block=ev=>ev.preventDefault();
         const update=()=>{
-          const y=cy+scrollY; card.style.transform='translateY('+(y-centre)+'px)';
+          const dy=cy+scrollY-y0, y=centre+dy; card.style.transform='translateY('+dy+'px)';
           let t=0; cards.forEach((k,i)=>{ if(i!==from&&tops[i]+hs[i]/2<y) t++; });
           if(t!==to){ to=t; haptic(); }
           cards.forEach((k,i)=>{ if(i===from) return; const off=from<to&&i>from&&i<=to? -step : from>to&&i<from&&i>=to? step : 0; k.style.transform=off? 'translateY('+off+'px)' : ''; });
@@ -1359,6 +1371,7 @@ function attachGrip(card,plan){
           if(ev.pointerId!==pid) return;
           removeEventListener('pointermove',move); removeEventListener('pointerup',end); removeEventListener('pointercancel',end);
           document.removeEventListener('touchmove',block); cancelAnimationFrame(raf);
+          c.style.paddingTop=c.style.paddingBottom='';
           const swallow=x=>{ x.stopPropagation(); x.preventDefault(); };
           addEventListener('click',swallow,{capture:true,once:true}); setTimeout(()=>removeEventListener('click',swallow,{capture:true}),350);
           const ids=dayList(plan,curDate).map(x=>x.id), [m]=ids.splice(from,1); ids.splice(to,0,m);
