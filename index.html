@@ -35,9 +35,9 @@
   :root[data-theme=light]{color-scheme:light;} :root[data-theme=dark]{color-scheme:dark;}
   /* gym-bold (2.10): deeper light-mode colours so text clears 4.5:1, a placeholder grey that is still readable,
      and a solid green for finished sets. Dark mode keeps the system colours, which already pass. */
-  :root{--tint:#0062cc; --tintFill:#0062cc; --red:#d70015; --label2:#5f5f64; --ph:#6e6e73; --doneBg:#1e7f37; --gold:#a86b00;}
-  @media (prefers-color-scheme:dark){ :root:not([data-theme=light]){--tintFill:#0a6cd6; --ph:#9a9aa1; --doneBg:#248a3d; --gold:#ffd60a;} }
-  :root[data-theme=dark]{--tintFill:#0a6cd6; --ph:#9a9aa1; --doneBg:#248a3d; --gold:#ffd60a;}
+  :root{--tint:#0062cc; --tintFill:#0062cc; --red:#d70015; --label2:#5f5f64; --ph:#8a8a8f; --doneBg:#1e7f37; --gold:#a86b00;}
+  @media (prefers-color-scheme:dark){ :root:not([data-theme=light]){--tintFill:#0a6cd6; --ph:#8e8e93; --doneBg:#248a3d; --gold:#ffd60a;} }
+  :root[data-theme=dark]{--tintFill:#0a6cd6; --ph:#8e8e93; --doneBg:#248a3d; --gold:#ffd60a;}
 
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   [hidden]{display:none !important;}
@@ -154,16 +154,21 @@
   .set .prev:disabled{color:var(--ph);}
   .set .prev:not(:disabled):active{color:var(--tint);}
   .set input{width:100%; height:44px; border:0; border-radius:10px; background:var(--fill); color:var(--label); font:700 21px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; text-align:center; padding:0 4px; font-variant-numeric:tabular-nums; transition:background .2s;}
-  .set input::placeholder{color:var(--ph); font-weight:500;}
+  .set input::placeholder{color:var(--ph); font-weight:600; opacity:1;}
+  /* still to enter: an outlined, empty-looking box with last time's number as a light hint */
+  .set input:placeholder-shown{background:transparent; box-shadow:inset 0 0 0 1.5px var(--fill2);}
+  .set.done input:placeholder-shown{box-shadow:none;}
   .set input.odd{box-shadow:0 0 0 2.5px var(--downText);}
   .set input:focus{outline:none; box-shadow:0 0 0 2px var(--tint);}
   .set.done input{background:transparent;}
-  .set.warm input{color:var(--label2);}
   .set .chk{width:46px; height:44px; justify-self:center; border:0; border-radius:10px; background:var(--fill); color:var(--label2); display:grid; place-items:center; padding:0; transition:background .2s, color .2s, transform .1s;}
   .set .chk .ic{width:22px; height:22px; stroke-width:3;}
   .set .chk:active{transform:scale(.9);}
   .set.done .chk{background:#fff; color:var(--doneBg);}
   .set .prb{position:absolute; top:4px; right:50px; color:var(--gold); line-height:0; pointer-events:none;} .set .prb .ic{width:15px; height:15px; stroke-width:2.4;} .set.done .prb{color:#ffd60a;}
+  .card.nochk .sets-h,.card.nochk .set{grid-template-columns:38px minmax(0,1fr) 96px 84px;}
+  .card.nochk .chk,.card.nochk .sets-h span:nth-child(5){display:none;} .card.nochk .set .prb{right:6px;}
+  body.padopen #rest.show{opacity:1; pointer-events:auto; bottom:calc(var(--padH,380px) + 10px);}
   .card-f{display:flex; gap:8px; padding:8px 12px 12px;}
   /* gym keypad */
   .pad{position:fixed; z-index:60; left:0; right:0; bottom:0; background:var(--sheet); -webkit-backdrop-filter:blur(24px); backdrop-filter:blur(24px);
@@ -428,7 +433,7 @@
 /* ---------- constants ---------- */
 const STORE='gymtracker_v2', OLD_STORE='gymtracker_v1', PREV_STORE='gymtracker_v2_prev', BAD_STORE='gymtracker_v2_unreadable';
 const SCHEMA=2;
-const APP_VERSION='2.10.2';   // keep in step with VERSION in sw.js
+const APP_VERSION='2.11.0';   // keep in step with VERSION in sw.js
 const PALETTE=['#4f8cff','#2bd47a','#ff5c6c','#ffb84f','#b07cff','#4fd6e0','#ff7cc4','#9ad44f'];
 const KG_PER_LB=0.45359237;
 const KINDS={ weight:{label:'Weighted',w:'Weight',r:'Reps'}, body:{label:'Bodyweight',w:'Added',r:'Reps'}, time:{label:'Timed',w:'Added',r:'Seconds'} };
@@ -1376,15 +1381,21 @@ function attachGrip(card,plan){
           if(ev.pointerId!==pid) return;
           removeEventListener('pointermove',move); removeEventListener('pointerup',end); removeEventListener('pointercancel',end);
           document.removeEventListener('touchmove',block); cancelAnimationFrame(raf);
-          c.style.paddingTop=c.style.paddingBottom='';
           const swallow=x=>{ x.stopPropagation(); x.preventDefault(); };
           addEventListener('click',swallow,{capture:true,once:true}); setTimeout(()=>removeEventListener('click',swallow,{capture:true}),350);
           const ids=dayList(plan,curDate).map(x=>x.id), [m]=ids.splice(from,1); ids.splice(to,0,m);
-          if(to===from){ c.classList.remove('reorder'); renderLog(); return; }
+          /* Re-rendering empties the list for a moment, which lets the browser clamp the scroll to the top. Hold the page
+             height while it rebuilds, then scroll so the dropped exercise's title stays where the finger let go of it. */
+          const at=card.getBoundingClientRect().top, keep=()=>{
+            const k=c.querySelectorAll('.card')[to]; c.style.minHeight=''; c.style.paddingTop=c.style.paddingBottom='';
+            if(k) scrollBy(0, k.getBoundingClientRect().top-at);
+          };
+          c.style.minHeight=c.offsetHeight+'px';
+          if(to===from){ c.classList.remove('reorder'); renderLog(); keep(); return; }
           undoable('Exercise order changed for this day',()=>{
             const en=entry(curDate,plan.id,true); delete en.order;
             if(!sameArr(ids, dayList(plan,curDate).map(x=>x.id))) en.order=ids;
-            commit(); c.classList.remove('reorder'); renderLog();
+            commit(); c.classList.remove('reorder'); renderLog(); keep();
           });
         };
         document.addEventListener('touchmove',block,{passive:false});
@@ -1564,8 +1575,8 @@ const padInputs=()=>[...document.querySelectorAll('#content .set input[data-f]')
 function openPad(inp){
   if(kp.inp&&kp.inp!==inp) kp.inp.classList.remove('pad-on');
   kp.inp=inp; kp.fresh=true; inp.classList.add('pad-on'); hideSnack(); closeSwipes();
-  document.body.classList.add('padopen'); drawPad(); $('pad').classList.add('show');
-  requestAnimationFrame(()=>{ const r=inp.getBoundingClientRect(), top=innerHeight-$('pad').offsetHeight; if(r.bottom>top-16||r.top<90) scrollBy({top:r.top-Math.max(110,(top-r.height)/2),behavior:'smooth'}); });
+  document.body.classList.add('padopen'); drawPad(); $('pad').classList.add('show'); document.body.style.setProperty('--padH',$('pad').offsetHeight+'px');
+  requestAnimationFrame(()=>{ const r=inp.getBoundingClientRect(), rs=$('rest'), top=innerHeight-$('pad').offsetHeight-(rs.classList.contains('show')? rs.offsetHeight+10 : 0); if(r.bottom>top-16||r.top<90) scrollBy({top:r.top-Math.max(110,(top-r.height)/2),behavior:'smooth'}); });
 }
 function closePad(){
   if(kp.inp){ kp.inp.classList.remove('pad-on'); kp.inp.blur(); }
@@ -1577,13 +1588,25 @@ function padKey(k){
   if(/^\d$/.test(k)){ const v=(cur==='0'? '' : cur)+k; if(v.replace('.','').length<=6) padSet(v); kp.fresh=false; }
   else if(k==='.'){ if(isW&&!cur.includes('.')) padSet((cur||'0')+'.'); kp.fresh=false; }
   else if(k==='del'){ kp.fresh=false; padSet(i.value.slice(0,-1)); }
-  else if(k==='next'){ const all=padInputs(), j=all.indexOf(i); if(j>=0&&j<all.length-1) openPad(all[j+1]); else closePad(); return; }
-  else if(k==='done'){ closePad(); return; }
+  else if(k==='next'){ haptic(); padNext(i); return; }
+  else if(k==='done'){ if(!isW){ const c=padCtx.get(i); if(c&&c.complete) c.complete(); } closePad(); return; }
   else if(k==='last'){ if(i.placeholder) padSet(i.placeholder); kp.fresh=true; }
   else if(k==='plates'){ const c=padCtx.get(i); if(c) openPlates(c.ex, fromDisp(num(i.value)!=null? num(i.value) : num(i.placeholder))||0); return; }
   else if(k[0]==='s'){ const d=parseFloat(k.slice(1)), base=num(i.value)!=null? num(i.value) : num(i.placeholder)||0; padSet(fmtNum(Math.max(0,base+d))); kp.fresh=true; }
   else return;
   haptic();
+}
+/* Weight → that set's reps. Reps → logs the set, then the next unfinished set's reps
+   (its weight instead, if there's no weight to go on). A warning snack closes the keypad so it can be read. */
+function padNext(i){
+  const c=padCtx.get(i)||{}, row=i.closest('.set');
+  if(i.dataset.f==='w'){ openPad(row.querySelector('[data-f=r]')); return; }
+  if(c.complete&&c.complete()){ closePad(); return; }
+  const reps=padInputs().filter(x=>x.dataset.f==='r'), j=reps.indexOf(i);
+  const nx=reps.slice(j+1).find(x=>!x.closest('.set').classList.contains('done'));
+  if(!nx){ closePad(); return; }
+  const w=nx.closest('.set').querySelector('[data-f=w]'), ne=(padCtx.get(nx)||{}).ex;
+  openPad(ne&&ne.kind==='weight'&&w.value===''&&!w.placeholder? w : nx);
 }
 function drawPad(){
   const i=kp.inp; if(!i) return; const c=padCtx.get(i)||{}, ex=c.ex, isW=i.dataset.f==='w', time=ex&&ex.kind==='time';
@@ -1623,9 +1646,9 @@ function buildCard(plan,ex,i,n){
     const pre=last&&(curDate>=todayStr()||!hasData(e))? last.sets.filter(s=>!isBlank(s)).map(s=>({w:s.w,r:null,warm:s.warm,done:false})) : [];
     sets=pre.length? pre : [blankSet()];
   }
-  const store=()=>{ if(!stored){ const en=entry(curDate,plan.id,true); en.ex[ex.id]=sets; stored=true; if(!en.t0&&curDate===todayStr()) en.t0=Date.now(); } };
+  const store=()=>{ if(!stored){ const en=entry(curDate,plan.id,true); en.ex[ex.id]=sets; stored=true; } };
   const k=KINDS[ex.kind];
-  const card=document.createElement('section'); card.className='card';
+  const card=document.createElement('section'); card.className='card'+(db.settings.keypad? ' nochk' : '');
   const refresh=focus=>{ const nc=buildCard(plan,ex,i,n); card.replaceWith(nc); if(focus) focus(nc); };
   const tags=(ex.ss&&i<n-1? '<span class="tag ss">Superset ↓</span>' : '')+(ex.kind!=='weight'? '<span class="tag">'+k.label+'</span>' : '')+(ex.archived? '<span class="tag">Archived</span>' : '');
   card.innerHTML='<div class="card-h"><div class="t"><h2>'+esc(ex.name)+'</h2>'+(tags? '<div class="tags">'+tags+'</div>' : '')+(ex.desc? '<p class="desc">'+esc(ex.desc)+'</p>' : '')+'</div></div>'+
@@ -1674,25 +1697,32 @@ function buildCard(plan,ex,i,n){
     const markOdd=()=>wIn.classList.toggle('odd',odd());
     row.querySelectorAll('input').forEach(inp=>inp.addEventListener('input',()=>{ const v=num(inp.value); store(); if(inp.dataset.f==='w') s.w=fromDisp(v); else s.r=v; after(); markOdd(); }));
     markOdd();
-    if(db.settings.keypad) row.querySelectorAll('input').forEach(inp=>{ inp.readOnly=true; inp.setAttribute('inputmode','none'); padCtx.set(inp,{ex, title:ex.name+' · '+(s.warm? 'Warm-up' : 'Set '+workNo), prev:prevText(ex,ph)}); inp.addEventListener('click',()=>openPad(inp)); });
+    if(db.settings.keypad) row.querySelectorAll('input').forEach(inp=>{ inp.readOnly=true; inp.setAttribute('inputmode','none'); padCtx.set(inp,{...padCtx.get(inp), ex, title:ex.name+' · '+(s.warm? 'Warm-up' : 'Set '+workNo), prev:prevText(ex,ph)}); inp.addEventListener('click',()=>openPad(inp)); });
     row.querySelector('.prev').onclick=()=>{ store(); s.w=ph.w; s.r=ph.r; wIn.value=fmtW(s.w); rIn.value=fmtNum(s.r); haptic(); after(); };
-    row.querySelector('.chk').onclick=()=>{
-      store(); s.done=!s.done;
+    /* Marks the set done (or not). Returns true when it put up a warning the lifter should see. */
+    const setDone=on=>{
+      store(); s.done=on;
       if(s.done&&ph){ // ticking an empty set repeats last session's numbers
         if(s.w==null&&ph.w!=null){ s.w=ph.w; wIn.value=fmtW(s.w); }
         if(s.r==null&&ph.r!=null){ s.r=ph.r; rIn.value=fmtNum(s.r); }
       }
+      if(s.done&&s.r==null&&!(s.w>0)){ s.done=false; return false; }   // nothing to log yet
+      if(s.done){ const en=entry(curDate,plan.id,true); if(!en.t0&&curDate===todayStr()) en.t0=Date.now(); }   // the clock starts at the first finished set
       row.classList.toggle('done',s.done); row.querySelector('.chk').setAttribute('aria-pressed',s.done);
-      haptic(); after();
-      if(s.done&&odd()) snack((s.warm? 'Warm-up' : 'Set '+(si+1))+': '+fmtW(s.w)+' '+U()+' — last time '+fmtW(ref)+' '+U(),'Use '+fmtW(ref),()=>{ s.w=ref; wIn.value=fmtW(ref); markOdd(); changed(); markPR(card,plan,ex,sets); toast('Weight fixed'); },8000);
-      else if(s.done&&allSetsDone(plan)&&!(entry(curDate,plan.id)||{}).t1) snack('Every set done','Finish',()=>openFinish(plan),9000);
+      haptic(); after(); let warn=false;
+      if(s.done&&odd()){ warn=true; snack((s.warm? 'Warm-up' : 'Set '+(si+1))+': '+fmtW(s.w)+' '+U()+' — last time '+fmtW(ref)+' '+U(),'Use '+fmtW(ref),()=>{ s.w=ref; wIn.value=fmtW(ref); markOdd(); changed(); markPR(card,plan,ex,sets); toast('Weight fixed'); },8000); }
+      else if(s.done&&allSetsDone(plan)&&!(entry(curDate,plan.id)||{}).t1){ warn=true; snack('Every set done','Finish',()=>openFinish(plan),9000); }
       if(s.done&&db.settings.restAuto){
         const nx=ex.ss&&dayList(plan,curDate)[i+1];
         if(nx) toast('Superset · straight on to '+nx.name); else startRest(ex.rest,ex.name);
       }
+      return warn;
     };
+    row.querySelector('.chk').onclick=()=>setDone(!s.done);
+    padCtx.set(rIn,Object.assign(padCtx.get(rIn)||{},{complete:()=>!s.done&&setDone(true)}));
     const del=()=>undoable('Set '+(si+1)+' deleted',()=>{ store(); sets.splice(si,1); if(!sets.length) sets.push(blankSet()); changed(); haptic(); updateDaySub(); refresh(); });
     row.querySelector('.no').onclick=()=>actionSheet('Set '+(si+1),[
+      {label:s.done? 'Mark as Not Done' : 'Mark as Done', fn:()=>setDone(!s.done)},
       {label:s.warm? 'Mark as Working Set' : 'Mark as Warm-up', fn:()=>{ store(); s.warm=!s.warm; changed(); updateDaySub(); refresh(); }},
       ...(ex.kind==='weight'? [{label:'Plate Calculator', fn:()=>openPlates(ex, s.w!=null? s.w : ph&&ph.w)}] : []),
       {label:'Delete Set', destructive:true, fn:del}]);

@@ -1,5 +1,5 @@
 /* Offline support. Bump VERSION whenever any app file changes so phones pick up the update. */
-const VERSION='gym-tracker-2.10.2';
+const VERSION='gym-tracker-2.11.0';
 const ASSETS=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
 
 self.addEventListener('install',e=>{
